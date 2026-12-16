@@ -33,13 +33,27 @@ class ax_demo_seq extends uvm_sequence #(ax_tlm);
 
   task idle(int unsigned n);   op(OP_IDLE, .n(n));   endtask
 
+  int unsigned cp_n, cp_err;
+
+  // [CHECKPOINT] line for the phase that just ended: PASS when no UVM_ERROR was reported during it.
+  // The scoreboard can report an error a few clocks after the stimulus, so it may land in the next phase.
+  function void cp_log(string what);
+    uvm_report_server rs = uvm_report_server::get_server();
+    int unsigned      e  = rs.get_severity_count(UVM_ERROR);
+    cp_n++;
+    `uvm_info("CHECKPOINT", $sformatf("%0d. %s ... %s", cp_n, what, e == cp_err ? "PASS" : "FAIL"), UVM_NONE)
+    cp_err = e;
+  endfunction
+
   task body;
     idle(5);
     // A1: reset values, read only register
     for (int i = 0; i < 4; i++) rd(i * 4);
+    cp_log("A1: reset values, read only register");
     // A2: write and read back every register, full strobes
     wr(8'h00, 32'hDEADBEEF); wr(8'h04, 32'h01234567); wr(8'h08, 32'hFFFFFFFF);
     for (int i = 0; i < 3; i++) rd(i * 4);
+    cp_log("A2: write and read back every register, full strobes");
     // A3: byte strobes: each lane alone, pairs, none
     wr(8'h00, 32'h0, 4'hF);
     for (int l = 0; l < 4; l++) begin wr(8'h00, 32'hAABBCCDD, 4'h1 << l); rd(8'h00); end
@@ -53,25 +67,30 @@ class ax_demo_seq extends uvm_sequence #(ax_tlm);
       bit [3:0]  sc[4] = '{4'h0, 4'hF, 4'h2, 4'h5};
       foreach (ad[i]) foreach (sc[j]) begin wr(ad[i], 32'hC0DE0000 + i * 16 + j, sc[j]); rd(ad[i]); end
     end
+    cp_log("A3: byte strobes: each lane alone, pairs, none");
     // A4: read only register and wrong addresses (error responses, no effect)
     wr(8'h0C, 32'h0BADF00D); rd(8'h0C);
     wr(8'h10, 32'h12345678); rd(8'h10); wr(8'h80, 32'h1); rd(8'h80); wr(8'hFC, 32'h2); rd(8'hFC);
     for (int i = 0; i < 3; i++) rd(i * 4);
+    cp_log("A4: read only register and wrong addresses (error responses, no effect)");
     // A5: address and data in either order, same clock, delayed
     wr(8'h00, 32'h10101010, 4'hF, 0, 0); rd(8'h00);
     wr(8'h04, 32'h20202020, 4'hF, 0, 3); rd(8'h04);
     wr(8'h08, 32'h30303030, 4'hF, 3, 0); rd(8'h08);
     wr(8'h00, 32'h40404040, 4'hF, 5, 1); rd(8'h00);
     wr(8'h04, 32'h50505050, 4'hF, 1, 6); rd(8'h04);
+    cp_log("A5: address and data in either order, same clock, delayed");
     // A6: back pressure: late bready and rready, early bready and rready
     wr(8'h00, 32'h60606060, 4'hF, 0, 0, 5, 0); rd(8'h00, 0, 4, 0);
     wr(8'h04, 32'h70707070, 4'hF, 0, 0, 0, 1); rd(8'h04, 0, 0, 1);
     wr(8'h08, 32'h80808080, 4'hF, 2, 2, 8, 0); rd(8'h08, 3, 9, 0);
+    cp_log("A6: back pressure: late bready and rready, early bready and rready");
     // A7: read in parallel with a write (different registers, also wrong addresses)
     both(8'h00, 32'h0A0A0A0A, 4'hF, 8'h04); both(8'h04, 32'h0B0B0B0B, 4'h6, 8'h08); both(8'h08, 32'h0C0C0C0C, 4'h9, 8'h00);
     both(8'h0C, 32'h1, 4'hF, 8'h00); both(8'h20, 32'h2, 4'hF, 8'h04); both(8'h00, 32'h3, 4'hF, 8'h30);
     for (int i = 0; i < 4; i++) rd(i * 4);
     idle(3);
+    cp_log("A7: read in parallel with a write (different registers, also wrong addresses)");
     // A8: random operations
     repeat (num_rand) begin
       int unsigned r = $urandom_range(99);
@@ -96,6 +115,7 @@ class ax_demo_seq extends uvm_sequence #(ax_tlm);
       else             idle($urandom_range(1, 5));
     end
     idle(10);
+    cp_log("A8: random operations");
   endtask
 
 endclass

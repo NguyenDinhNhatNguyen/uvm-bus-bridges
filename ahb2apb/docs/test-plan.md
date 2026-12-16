@@ -4,26 +4,26 @@ The rules H1 to H7 are in [spec.md](spec.md). One test, `ha_demo_test`, runs a d
 
 ## Checks
 
-| Check | Where | Rules |
-|---|---|---|
-| `HREADYOUT`, `HRESP`, `PSEL`, `PENABLE`, `PADDR`, `PWRITE` equal the model at every clock, `PWDATA` for writes, `HRDATA` in the clock of H5 | scoreboard, `CLOCK` lines | H1 to H7 |
-| Data of an OK read equals the last OK write of the same word (reset value 0) | scoreboard, memory model, `READ` lines | H5 |
-| Access phase follows the setup phase, stable payload in the access phase | SVA `A_SETUP_ACCESS`, `A_ACCESS_STABLE`, `A_PENABLE_PSEL` | H3, H4 |
-| ERROR response is two clocks, never alone | SVA `A_ERR_FIRST`, `A_ERR_SECOND` | H6 |
-| `HREADYOUT` is 0 in the clock after an accepted address phase | SVA `A_WAIT_AFTER_ACCEPT` | H3 |
-| No X on the outputs after reset | SVA `A_KNOWN` | H1 |
+| Check | Where | Rules | Priority | Status | Remark |
+|---|---|---|---|---|---|
+| `HREADYOUT`, `HRESP`, `PSEL`, `PENABLE`, `PADDR`, `PWRITE` equal the model at every clock, `PWDATA` for writes, `HRDATA` in the clock of H5 | scoreboard, `CLOCK` lines | H1 to H7 | P0 | Done | PASS in regression 2026-12-16 |
+| Data of an OK read equals the last OK write of the same word (reset value 0) | scoreboard, memory model, `READ` lines | H5 | P0 | Done | PASS in regression 2026-12-16 |
+| Access phase follows the setup phase, stable payload in the access phase | SVA `A_SETUP_ACCESS`, `A_ACCESS_STABLE`, `A_PENABLE_PSEL` | H3, H4 | P0 | Done | PASS in regression 2026-12-16 |
+| ERROR response is two clocks, never alone | SVA `A_ERR_FIRST`, `A_ERR_SECOND` | H6 | P0 | Done | PASS in regression 2026-12-16 |
+| `HREADYOUT` is 0 in the clock after an accepted address phase | SVA `A_WAIT_AFTER_ACCEPT` | H3 | P0 | Done | PASS in regression 2026-12-16 |
+| No X on the outputs after reset | SVA `A_KNOWN` | H1 | P0 | Done | PASS in regression 2026-12-16 |
 
 ## Directed scenarios
 
-| Id | Scenario | Rules |
-|---|---|---|
-| H1 | Reset values, idle bus, idle clocks | H1, H2 |
-| H2 | Write and read of every word, single transfers | H3 to H5 |
-| H3 | Every APB wait state count from 0 to 7, read and write | H4, H5 |
-| H4 | Back to back transfers (NONSEQ then SEQ, read after write, write after read, same and different addresses) | H5 |
-| H5 | `HTRANS` = IDLE, BUSY and `HSEL` = 0 with NONSEQ in between | H2 |
-| H6 | ERROR responses: APB slave error on a read and on a write (with 0 and with several wait states), unmapped addresses (0x40 and above), followed at once by normal transfers, the transfer after the error is cancelled | H6 |
-| H7 | Random transfers, wait states, errors, idle gaps | all |
+| Id | Scenario | Rules | Priority | Status | Remark |
+|---|---|---|---|---|---|
+| H1 | Reset values, idle bus, idle clocks | H1, H2 | P0 | Done | PASS in regression 2026-12-16 |
+| H2 | Write and read of every word, single transfers | H3 to H5 | P0 | Done | PASS in regression 2026-12-16 |
+| H3 | Every APB wait state count from 0 to 7, read and write | H4, H5 | P0 | Done | PASS in regression 2026-12-16 |
+| H4 | Back to back transfers (NONSEQ then SEQ, read after write, write after read, same and different addresses) | H5 | P0 | Done | PASS in regression 2026-12-16 |
+| H5 | `HTRANS` = IDLE, BUSY and `HSEL` = 0 with NONSEQ in between | H2 | P0 | Done | PASS in regression 2026-12-16 |
+| H6 | ERROR responses: APB slave error on a read and on a write (with 0 and with several wait states), unmapped addresses (0x40 and above), followed at once by normal transfers, the transfer after the error is cancelled | H6 | P0 | Done | PASS in regression 2026-12-16 |
+| H7 | Random transfers, wait states, errors, idle gaps | all | P0 | Done | PASS in regression 2026-12-16 |
 
 ## Coverage
 
@@ -43,3 +43,13 @@ The rules H1 to H7 are in [spec.md](spec.md). One test, `ha_demo_test`, runs a d
 ## Pass criteria
 
 Normal run: `UVM_ERROR` 0, simulator errors (assertion failures) 0, coverage 100 percent. Bug runs: `UVM_ERROR` above 0.
+
+## Open items
+
+| ID | Item | Note | Priority | Status | Remark |
+|---|---|---|---|---|---|
+| O1 | Reset in the middle of an operation, then normal operation again | not covered by `ahb2apb` tests yet | P1 | Not started | |
+
+Priority: P0 must, P1 should, P2 could (reset, data path and protocol rules P0, random mix P1, extra measurements P2).
+
+Totals: 13 Done, 0 In progress, 1 Not started.

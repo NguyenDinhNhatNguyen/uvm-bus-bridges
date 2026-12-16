@@ -23,27 +23,44 @@ class ha_demo_seq extends uvm_sequence #(ha_tlm);
   task busy();                                                                      item(K_BUSY, $urandom);         endtask
   task nosel(bit [7:0] a);                                                          item(K_NOSEL, a, $urandom);     endtask
 
+  int unsigned cp_n, cp_err;
+
+  // [CHECKPOINT] line for the phase that just ended: PASS when no UVM_ERROR was reported during it.
+  // The scoreboard can report an error a few clocks after the stimulus, so it may land in the next phase.
+  function void cp_log(string what);
+    uvm_report_server rs = uvm_report_server::get_server();
+    int unsigned      e  = rs.get_severity_count(UVM_ERROR);
+    cp_n++;
+    `uvm_info("CHECKPOINT", $sformatf("%0d. %s ... %s", cp_n, what, e == cp_err ? "PASS" : "FAIL"), UVM_NONE)
+    cp_err = e;
+  endfunction
+
   task body;
     idle(4);
     // H2: every word, write then read, with an idle clock in between
     for (int i = 0; i < 16; i++) begin wr(i * 4, 32'h1000_0000 + i * 32'h0101_0101); idle(1); end
     for (int i = 0; i < 16; i++) begin rd(i * 4); idle(1); end
+    cp_log("H2: every word, write then read, with an idle clock in between");
     // H3: every APB wait state count from 0 to 7, write then read
     for (int d = 0; d <= 7; d++) begin wr(8'h08, 32'hA000_0000 + d, d); idle(1); rd(8'h08, d); idle(1); end
     for (int d = 8; d <= 10; d++) begin wr(8'h0C, 32'hB000_0000 + d, d); rd(8'h0C, d); end
+    cp_log("H3: every APB wait state count from 0 to 7, write then read");
     // H4: back to back transfers (NONSEQ then SEQ), read after write, write after read
     wr(8'h10, 32'h1111_1111); rd(8'h10, 0, 0, 1); rd(8'h10, 0, 0, 1); wr(8'h14, 32'h2222_2222, 0, 0, 1); rd(8'h14, 0, 0, 1);
     wr(8'h18, 32'h3333_3333, 2); wr(8'h1C, 32'h4444_4444, 0, 0, 1); rd(8'h18, 1, 0, 1); rd(8'h1C, 3, 0, 1);
     for (int i = 0; i < 8; i++) wr(8'h20 + i * 4, 32'hC0DE_0000 + i, i % 3, 0, i != 0);
     for (int i = 0; i < 8; i++) rd(8'h20 + i * 4, (i + 1) % 3, 0, i != 0);
+    cp_log("H4: back to back transfers (NONSEQ then SEQ), read after write, write after read");
     // H5: IDLE, BUSY and not selected address phases between transfers
     wr(8'h04, 32'h5555_5555); busy(); rd(8'h04); nosel(8'h08); wr(8'h08, 32'h6666_6666); nosel(8'h04); rd(8'h08);
     busy(); busy(); wr(8'h0C, 32'h7777_7777, 1); idle(3); rd(8'h0C); nosel(8'h0C); nosel(8'h0C); idle(2);
+    cp_log("H5: IDLE, BUSY and not selected address phases between transfers");
     // H6: ERROR responses, the next transfer is cancelled after the first ERROR clock
     wr(8'h30, 32'h8888_8888); wr(8'h30, 32'hDEAD_BEEF, 0, 1); rd(8'h30); rd(8'h30, 0, 1); rd(8'h30);
     wr(8'h34, 32'h9999_9999, 2, 1); rd(8'h34, 3, 1); rd(8'h34); wr(8'h34, 32'h1234_5678, 4); rd(8'h34, 0, 1, 1); rd(8'h34);
     wr(8'h40, 32'h1); rd(8'h40); wr(8'h80, 32'h2, 2); rd(8'h80, 5); wr(8'hFC, 32'h3); rd(8'hFC); idle(2);
     wr(8'h38, 32'hAAAA_0001, 0, 1); wr(8'h38, 32'hAAAA_0002); rd(8'h38); idle(1); rd(8'h40); wr(8'h38, 32'hAAAA_0003); rd(8'h38);
+    cp_log("H6: ERROR responses, the next transfer is cancelled after the first ERROR clock");
     // H7: random transfers
     repeat (num_rand) begin
       int unsigned r = $urandom_range(99);
@@ -59,6 +76,7 @@ class ha_demo_seq extends uvm_sequence #(ha_tlm);
       else             rd(a, dly, 0, sq);
     end
     idle(8);
+    cp_log("H7: random transfers");
   endtask
 
 endclass

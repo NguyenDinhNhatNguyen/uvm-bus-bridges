@@ -4,24 +4,24 @@ The rules W1 to W7 are in [spec.md](spec.md). One test, `br_demo_test`, runs a d
 
 ## Checks
 
-| Check | Where | Rules |
-|---|---|---|
-| The Wishbone request follows the access phase and carries the payload of the APB transfer | SVA `A_WB_REQ`, `A_WB_PAYLOAD`, scoreboard per clock | W1, W2 |
-| `PREADY` only in the access phase, `PSLVERR` only together with `PREADY` | SVA `A_PREADY_ONLY_ACCESS`, `A_PSLVERR_WITH_READY` | W3, W5 |
-| Access clock of `PREADY` and the error flag of every transfer equal the plan (delay 1 to 15 ends at clock 0 to 14, a delay of 16 or more ends at clock 15 with `PSLVERR`) | scoreboard, `ACCESS` lines | W3, W4, W5 |
-| Read data equals the memory model, which is updated only by writes that ended without error | scoreboard, `READ` lines | W6 |
+| Check | Where | Rules | Priority | Status | Remark |
+|---|---|---|---|---|---|
+| The Wishbone request follows the access phase and carries the payload of the APB transfer | SVA `A_WB_REQ`, `A_WB_PAYLOAD`, scoreboard per clock | W1, W2 | P0 | Done | PASS in regression 2026-12-16 |
+| `PREADY` only in the access phase, `PSLVERR` only together with `PREADY` | SVA `A_PREADY_ONLY_ACCESS`, `A_PSLVERR_WITH_READY` | W3, W5 | P0 | Done | PASS in regression 2026-12-16 |
+| Access clock of `PREADY` and the error flag of every transfer equal the plan (delay 1 to 15 ends at clock 0 to 14, a delay of 16 or more ends at clock 15 with `PSLVERR`) | scoreboard, `ACCESS` lines | W3, W4, W5 | P0 | Done | PASS in regression 2026-12-16 |
+| Read data equals the memory model, which is updated only by writes that ended without error | scoreboard, `READ` lines | W6 | P0 | Done | PASS in regression 2026-12-16 |
 
 ## Directed scenarios
 
-| Id | Scenario | Rules |
-|---|---|---|
-| W1 | Write and read back every word | W1, W2, W6 |
-| W2 | Every delay from 1 to 15, write and read | W3 |
-| W3 | Timeouts of a write and a read (delay 16 and more), the write must not change the memory | W4, W5 |
-| W4 | Slave error and unmapped addresses, write and read | W5 |
-| W5 | Strobes: each lane, none, partial | W2 |
-| W6 | A timeout followed at once by normal accesses | W7 |
-| W7 | Random accesses (reads, writes, delays, errors, addresses) | all |
+| Id | Scenario | Rules | Priority | Status | Remark |
+|---|---|---|---|---|---|
+| W1 | Write and read back every word | W1, W2, W6 | P0 | Done | PASS in regression 2026-12-16 |
+| W2 | Every delay from 1 to 15, write and read | W3 | P0 | Done | PASS in regression 2026-12-16 |
+| W3 | Timeouts of a write and a read (delay 16 and more), the write must not change the memory | W4, W5 | P0 | Done | PASS in regression 2026-12-16 |
+| W4 | Slave error and unmapped addresses, write and read | W5 | P0 | Done | PASS in regression 2026-12-16 |
+| W5 | Strobes: each lane, none, partial | W2 | P0 | Done | PASS in regression 2026-12-16 |
+| W6 | A timeout followed at once by normal accesses | W7 | P0 | Done | PASS in regression 2026-12-16 |
+| W7 | Random accesses (reads, writes, delays, errors, addresses) | all | P0 | Done | PASS in regression 2026-12-16 |
 
 ## Coverage
 
@@ -41,3 +41,13 @@ The rules W1 to W7 are in [spec.md](spec.md). One test, `br_demo_test`, runs a d
 ## Pass criteria
 
 Normal run: `UVM_ERROR` 0, simulator errors (assertion failures) 0, coverage 100 percent. Bug runs: `UVM_ERROR` above 0.
+
+## Open items
+
+| ID | Item | Note | Priority | Status | Remark |
+|---|---|---|---|---|---|
+| O1 | Reset in the middle of an operation, then normal operation again | not covered by `apb2wb` tests yet | P1 | Not started | |
+
+Priority: P0 must, P1 should, P2 could (reset, data path and protocol rules P0, random mix P1, extra measurements P2).
+
+Totals: 11 Done, 0 In progress, 1 Not started.

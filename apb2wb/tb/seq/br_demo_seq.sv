@@ -21,27 +21,45 @@ class br_demo_seq extends uvm_sequence #(br_tlm);
   task rd(bit [7:0] a, int unsigned dly = 1, bit se = 0);                                      op(OP_RD, a, 0, 4'hF, dly, se); endtask
   task idle(int unsigned n);                                                                   op(OP_WAIT, .n(n));            endtask
 
+  int unsigned cp_n, cp_err;
+
+  // [CHECKPOINT] line for the phase that just ended: PASS when no UVM_ERROR was reported during it.
+  // The scoreboard can report an error a few clocks after the stimulus, so it may land in the next phase.
+  function void cp_log(string what);
+    uvm_report_server rs = uvm_report_server::get_server();
+    int unsigned      e  = rs.get_severity_count(UVM_ERROR);
+    cp_n++;
+    `uvm_info("CHECKPOINT", $sformatf("%0d. %s ... %s", cp_n, what, e == cp_err ? "PASS" : "FAIL"), UVM_NONE)
+    cp_err = e;
+  endfunction
+
   task body;
     idle(5);
     // W1: every word, write and read back
     for (int i = 0; i < 16; i++) wr(i * 4, 32'h1000_0000 + i * 32'h0101_0101);
     for (int i = 0; i < 16; i++) rd(i * 4);
+    cp_log("W1: every word, write and read back");
     // W2: every delay from 1 to 15, read and write
     for (int dly = 1; dly <= 15; dly++) begin wr(8'h08, 32'hA000_0000 + dly, 4'hF, dly); rd(8'h08, dly); end
+    cp_log("W2: every delay from 1 to 15, read and write");
     // W3: timeouts: the write must not change the memory
     wr(8'h10, 32'h1111_1111); wr(8'h10, 32'hDEAD_BEEF, 4'hF, 16); rd(8'h10);
     for (int dly = 17; dly <= 22; dly += 5) begin wr(8'h14, 32'hBAD0_0000 + dly, 4'hF, dly); rd(8'h14, dly); end
     rd(8'h10, 16); rd(8'h10);
+    cp_log("W3: timeouts: the write must not change the memory");
     // W4: slave errors and unmapped addresses
     wr(8'h18, 32'h2222_2222); wr(8'h18, 32'h3333_3333, 4'hF, 3, 1); rd(8'h18); rd(8'h18, 2, 1);
     wr(8'h40, 32'h1); rd(8'h40); wr(8'h80, 32'h2, 4'hF, 5); rd(8'h80, 7); wr(8'hFC, 32'h3); rd(8'hFC);
     for (int i = 0; i < 4; i++) rd(i * 4 + 8'h18);
+    cp_log("W4: slave errors and unmapped addresses");
     // W5: strobes
     wr(8'h20, 32'h0, 4'hF);
     for (int l = 0; l < 4; l++) begin wr(8'h20, 32'hAABBCCDD, 4'h1 << l, 2); rd(8'h20); end
     wr(8'h24, 32'h0, 4'hF); wr(8'h24, 32'h55667788, 4'h0); rd(8'h24); wr(8'h24, 32'h12345678, 4'h6); rd(8'h24); wr(8'h24, 32'h9ABCDEF0, 4'hD, 4); rd(8'h24, 4);
+    cp_log("W5: strobes");
     // W6: a timeout followed at once by normal accesses
     wr(8'h28, 32'h77777777, 4'hF, 16); wr(8'h28, 32'h88888888); rd(8'h28); rd(8'h28, 16); rd(8'h28);
+    cp_log("W6: a timeout followed at once by normal accesses");
     // W7: random accesses
     repeat (num_rand) begin
       int unsigned r = $urandom_range(99), dly;
@@ -56,6 +74,7 @@ class br_demo_seq extends uvm_sequence #(br_tlm);
       else             idle($urandom_range(1, 4));
     end
     idle(10);
+    cp_log("W7: random accesses");
   endtask
 
 endclass
